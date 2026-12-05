@@ -1,0 +1,7 @@
+group_type,group,n,bias_mw,mae_mw,rmse_mw,mape_actual_pct,mean_signed_error_actual_pct,note
+pool,PARENT_ZONES_POOLED,9,93.9689,166.1692,250.0427,15.8758,7.9342,Descriptive only; small n and non-random missing observations
+RTO,RTO_ONLY,3,580.8013,580.8013,712.0369,10.2364,10.2364,Descriptive only; small n and non-random missing observations
+parent_zone,AEP,3,103.6383,160.0797,231.0667,29.8095,24.5094,Descriptive only; small n and non-random missing observations
+parent_zone,COMED,1,76.665,76.665,76.665,12.3124,12.3124,Descriptive only; small n and non-random missing observations
+parent_zone,DOM,3,173.3642,292.2222,362.7234,5.7622,3.1408,Descriptive only; small n and non-random missing observations
+parent_zone,PS,2,-30.9761,30.9761,31.1009,11.9275,-11.9275,Descriptive only; small n and non-random missing observations

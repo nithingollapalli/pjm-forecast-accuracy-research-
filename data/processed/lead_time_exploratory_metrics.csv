@@ -1,0 +1,4 @@
+group_type,group,n,bias_mw,mae_mw,rmse_mw,mape_actual_pct,mean_signed_error_actual_pct,note
+forecast_lead_years_parent_zones_all_vintages,0,9,93.9689,166.1692,250.0427,15.8758,7.9342,Descriptive only; small n and non-random missing observations
+forecast_lead_years_parent_zones_all_vintages,1,5,52.235,194.3659,280.9769,22.7888,5.5768,Descriptive only; small n and non-random missing observations
+forecast_lead_years_parent_zones_all_vintages,2,2,733.484,744.693,1045.259,42.9191,42.7177,Descriptive only; small n and non-random missing observations
