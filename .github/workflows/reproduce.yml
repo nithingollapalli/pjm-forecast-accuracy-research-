@@ -24,8 +24,12 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
-      - name: Run PJM analysis
-        run: python analyze.py
+      - name: Run research analysis
+        run: |
+          python analyze.py
+          python scenario_analysis.py
+          python test_analysis.py
+          python test_scenarios.py
 
       - name: Upload research results
         if: success()
