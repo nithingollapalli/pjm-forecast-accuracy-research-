@@ -1,45 +1,52 @@
-# PJM Large-Load Forecast Accuracy: Requests, Forecasts, and Observed July Peaks
+# PJM Large-Load Forecast Accuracy — Reproducible Analysis
 
-**Status:** exploratory / not peer reviewed / not an official PJM analysis. **Not a finding about AI-only data-center consumption.**
-
-## Research question
-How does a change in forecast vintage affect the accuracy of PJM's reported **annual summer large-load adjustment** predictions for the same target year and zone?
-
-This repository reproduces matched July-peak comparisons from PJM's **2026 Load Forecast Accuracy Report** workbook. It does **not** link individual September 2026 utility requests to observed project-level loads; those requests are a separate prospective dataset.
+Independent, descriptive research using PJM's publicly released **2026 Load Forecast Accuracy Report** workbook. This project does **not** analyze total system peak demand, and the annual large-load adjustment series is **not data-center-only**.
 
 ## Reproduce
-1. Install Python 3.11+ and dependencies `openpyxl` and `matplotlib` (matplotlib is optional for CSV-only output).
-2. From the project root run `python analyze.py`.
-3. Find `matched_forecasts_actuals.csv`, `paired_vintage_comparisons.csv` in `data/processed/`, and the PNG in `figures/`.
 
-The raw input is `data/raw/2026-accuracy-report.xlsx` (PJM public data). The script reads every worksheet using `artifact_tool`, matches on **worksheet + target year**, and parses a forecast vintage from the metric name. Source data and derived outputs remain separate.
+```bash
+python -m pip install -r requirements.txt
+python analyze.py
+```
 
-## Metrics
-- Difference (MW): `observed - forecast` (positive = historical above forecast)
-- Signed difference % of forecast: `(observed - forecast)/forecast*100` (this is the metric in earlier working notes)
-- Conventional APE (% of observed): `abs(observed - forecast)/observed*100`
-- Forecast lead proxy: `target year - forecast vintage year`; **not an exact month-level lead time**.
+Source workbook: `data/raw/2026-accuracy-report.xlsx` (PJM). Outputs written under `data/processed/` and `figures/`. The script checks for overlapping forecast keys and reports the number of processed sheets and matched observations.
 
-Both denominators are included to prevent silently mixing definitions. No weighted average of zone errors is reported. The PJM RTO aggregate is not pooled with its constituent zones, and utility subzones are not counted as independent parent zones.
+## Key analysis choices
 
-## Source and comparability cautions
-- [PJM May 2026 Accuracy Report](https://www.pjm.com/-/media/DotCom/planning/res-adeq/load-forecast/2026-load-forecast-accuracy-report.pdf), p. 3 explains that the **monthly top panels** are data-center-only, whereas the **annual lower panels** present summer large-load adjustments, which are not necessarily data-center-only.
-- Historical load observations come from EDC/LSE submissions, not a complete independent verification of every project.
-- Public values may be omitted or masked for confidentiality or missing submissions. A lack of a historical value is *not zero* and is not evidence of cancellation.
-- Neither a July adjustment comparison nor the 2026 request dataset is weather-normalized total-grid demand. Do not confuse these figures with actual hourly or annual energy consumption.
-- These are **forecast-component accuracy** comparisons, not individual project forecasts and not proof of the cause of errors.
-- Project realization scenarios (on time / delayed / smaller / canceled) remain hypotheses; zone-level outcomes cannot uniquely identify them.
+- A forecast is matched to the observed July peak for the same worksheet and **target year**.
+- Forecast error in MW = **actual − forecast**, positive if actual exceeds forecast.
+- **Bias** = mean signed error; **MAE** = mean absolute error; **RMSE** = square root of mean squared error, all in MW.
+- Conventional **MAPE** uses actual as the denominator. Rows with actual or forecast ≤ 0 are excluded from matching.
+- For the primary error summaries we use the **latest available forecast vintage per zone–target-year**. This prevents counting the same observed outcome multiple times merely because several earlier vintages forecast it.
+- Parent zones and the regional **RTO** aggregate are analyzed separately, and utility subdivision sheets are excluded from the parent-zone summaries to prevent geographic overlap.
+- The pooled parent-zone statistics are *descriptive*: different zones vary substantially in their size, and missing outcomes are not random. Absolute MW errors are not size-normalized.
+- Exploratory lead-time summaries reuse some observed outcomes across forecast vintages; do not treat them as statistically independent samples or validated prediction intervals.
+- Data are sparse and cannot by themselves identify project delays, cancellations, or causes of forecast error.
 
-## Data provenance / further reading
-- PJM [Load Forecast Development Process](https://www.pjm.com/planning/resource-adequacy-planning/load-forecast-dev-process)
-- PJM [2026 Accuracy Report PDF](https://www.pjm.com/-/media/DotCom/planning/res-adeq/load-forecast/2026-load-forecast-accuracy-report.pdf)
-- PJM [2026 Accuracy workbook](https://www.pjm.com/-/media/DotCom/planning/res-adeq/load-forecast/2026-accuracy-report.xlsx)
-- PJM [Manual 19: Load Forecasting and Analysis](https://learn.pjm.com/-/media/DotCom/documents/manuals/m19.ashx)
-- [IEEE Spectrum Expert Author Guidelines](https://spectrum.ieee.org/guidelines-expert-authors)
-- [IEEE Spectrum Generative AI Statement](https://spectrum.ieee.org/about)
+## Files
 
-## Editorial and AI disclosure
-This is an AI-assisted **analysis and drafting aid**. The author must independently inspect data, verify calculations and source assertions, and supply their own reporting, analysis, and final writing. Do not pass AI-authored prose to IEEE Spectrum as a human-written manuscript. Follow Spectrum's human-authorship and disclosure directions and ask the assigning editor about disclosure for computational code/figures where needed. No IEEE editor has approved this work.
+- `data/processed/matched_forecasts_actuals.csv`: all matched forecasts and reported actuals
+- `data/processed/paired_vintage_comparisons.csv`: repeated vintage comparisons for parent zones and RTO
+- `data/processed/latest_vintage_by_outcome.csv`: one forecast per observed zone–year, separated by scope
+- `data/processed/latest_vintage_error_metrics.csv`: bias, MAE, RMSE, MAPE by scope/zone
+- `data/processed/lead_time_exploratory_metrics.csv`: descriptive statistics by lead time; repeated outcomes exist
+- `figures/rto_2025_vintage_ape.png`: older illustrative RTO accuracy chart
+- `figures/latest_zone_forecast_errors_mw.png`: latest vintage errors by zone and target year
 
-## Publishing this repository
-This project is provided locally and is **not yet on GitHub**. After inspecting it, create a repository and upload these contents (excluding any personal/employer data). The source files here are public PJM materials. Consider whether to keep a downloaded copy of the workbook or link to the source instead; its original data provenance should remain explicit.
+## Primary source
+
+PJM, *2026 Load Forecast Accuracy Report*, and supporting workbook: https://www.pjm.com/-/media/DotCom/planning/res-adeq/load-forecast/2026-load-forecast-accuracy-report.pdf
+
+The comparisons are research aids, not official PJM error statistics, forecasts, or engineering resource-adequacy recommendations.
+
+### Quick output checks
+
+```bash
+python test_analysis.py
+```
+
+These checks confirm internal numerical consistency and expected source-workbook record counts. They do **not** validate the source publisher's methodology or establish statistical representativeness.
+
+## Conditional scenario sensitivity (new research module)
+
+Run `python scenario_analysis.py` to explore hypothetical fractions of the **numerical difference** between the January 2026 adjustment and unvetted September 2026 requests. The definition-comparability check remains unresolved; these are **not** predictions, confidence intervals, or PJM-endorsed estimates. See `docs/illustrative_scenario_methodology.md`. Test with `python -m unittest -v test_scenarios.py`. The November 24 PJM preliminary data is newer than September requests and is not yet integrated.
