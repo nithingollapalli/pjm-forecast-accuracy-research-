@@ -99,3 +99,76 @@ try:
     plt.close(fig)
 except ImportError:
     print('matplotlib unavailable; CSVs still generated')
+
+# --- Extension: bias and error metrics ---
+# Crucial: do not pool different forecast vintages for the same observed zone-year
+# in the main headline metrics. Each latest-vintage record has a unique outcome.
+from math import sqrt
+
+PARENT_ZONES = {'AEP','APS','ATSI','BGE','COMED','DAYTON','DOM','DQE',
+                'JCPL','METED','PECO','PEPCO','PL','PS'}
+latest_by_outcome = {}
+for r in matched:
+    if r['sheet'] not in PARENT_ZONES and r['sheet'] != 'RTO':
+        continue  # disallow child utilities to avoid overlapping coverage
+    key = (r['sheet'], r['target_year'])
+    if key not in latest_by_outcome or r['forecast_vintage'] > latest_by_outcome[key]['forecast_vintage']:
+        latest_by_outcome[key] = r
+latest = sorted(latest_by_outcome.values(), key=lambda x:(x['sheet'], x['target_year']))
+write_csv('latest_vintage_by_outcome.csv',latest)
+
+def summarize(rows, label, group_type):
+    if not rows:
+        return None
+    errors = [r['actual_mw']-r['forecast_mw'] for r in rows]
+    abs_errors = [abs(x) for x in errors]
+    n=len(rows)
+    return dict(group_type=group_type, group=label, n=n,
+       bias_mw=round(sum(errors)/n,4),
+       mae_mw=round(sum(abs_errors)/n,4),
+       rmse_mw=round(sqrt(sum(e*e for e in errors)/n),4),
+       mape_actual_pct=round(sum(abs(e)/r['actual_mw'] for e,r in zip(errors, rows))/n*100,4),
+       mean_signed_error_actual_pct=round(sum(e/r['actual_mw'] for e,r in zip(errors, rows))/n*100,4),
+       note='Descriptive only; small n and non-random missing observations')
+
+metrics=[]
+parent_rows = [r for r in latest if r['sheet'] in PARENT_ZONES]
+rto_rows = [r for r in latest if r['sheet']=='RTO']
+for label, rows, group_type in [('PARENT_ZONES_POOLED',parent_rows,'pool'),
+                                ('RTO_ONLY',rto_rows,'RTO')]:
+    out=summarize(rows,label,group_type)
+    if out: metrics.append(out)
+for sheet in sorted({r['sheet'] for r in parent_rows}):
+    metrics.append(summarize([r for r in parent_rows if r['sheet']==sheet],sheet,'parent_zone'))
+write_csv('latest_vintage_error_metrics.csv',metrics)
+
+# Lead-time comparisons preserve every vintage and therefore reuse outcomes.
+# They should NOT be interpreted as independent-observation summary statistics.
+lead_rows=[]
+for lead in sorted({r['lead_years'] for r in matched}):
+    sample=[r for r in matched if r['lead_years']==lead and r['sheet'] in PARENT_ZONES]
+    out=summarize(sample, str(lead), 'forecast_lead_years_parent_zones_all_vintages')
+    if out: lead_rows.append(out)
+write_csv('lead_time_exploratory_metrics.csv',lead_rows)
+
+# Plot latest forecast error for zone-year observations; no RTO duplication.
+try:
+    import matplotlib.pyplot as plt
+    rows=sorted(parent_rows,key=lambda r:(r['sheet'],r['target_year']))
+    if rows:
+        labels=[f"{r['sheet']} {r['target_year']}" for r in rows]
+        error=[r['actual_mw']-r['forecast_mw'] for r in rows]
+        fig,ax=plt.subplots(figsize=(11,max(5,0.43*len(rows)+1)))
+        ax.barh(labels,error)
+        ax.axvline(0,color='black',linewidth=.8)
+        ax.invert_yaxis()
+        ax.set(xlabel='Reported July peak minus latest forecast (MW)',
+               title='PJM large-load July peaks: latest-vintage errors by zone and year')
+        fig.tight_layout()
+        fig.savefig(ROOT/'figures/latest_zone_forecast_errors_mw.png',dpi=180)
+        plt.close(fig)
+except ImportError:
+    print('matplotlib unavailable; extension CSVs still generated')
+
+print('LATEST UNIQUE OUTCOMES',len(latest),'parent',len(parent_rows),'RTO',len(rto_rows))
+for row in metrics[:2]: print('METRICS',row)
